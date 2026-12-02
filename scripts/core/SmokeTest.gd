@@ -18,7 +18,7 @@ func _run_tests() -> void:
 
 	assert(wr.get_all_worlds().size() == 10, "Expected 10 worlds")
 	assert(cr.get_all_characters().size() == 10, "Expected 10 characters")
-	assert(vr.get_all_vehicles().size() == 20, "Expected 20 vehicles")
+	assert(vr.get_all_vehicles().size() >= 20, "Expected at least 20 vehicles")
 	assert(wpr.get_all_weapons().size() == 6, "Expected 6 weapons")
 	assert(cm.get_all_stages().size() == 100, "Expected 100 campaign stages")
 

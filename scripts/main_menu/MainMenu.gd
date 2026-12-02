@@ -227,6 +227,7 @@ func _build_ui_shell() -> void:
 		var b := Button.new()
 		b.text = item[1]
 		b.custom_minimum_size = Vector2(195, 42)
+		b.focus_mode = Control.FOCUS_ALL
 		b.add_theme_stylebox_override("normal", _cyber_panel_style(Color(0.08, 0.09, 0.16, 0.9), Color(0.45, 0.15, 0.85, 0.7)))
 		var tab_id: String = item[0]
 		b.pressed.connect(func():
@@ -234,6 +235,8 @@ func _build_ui_shell() -> void:
 			_switch_tab(tab_id)
 		)
 		nav_v.add_child(b)
+		if tab_id == "home":
+			b.call_deferred("grab_focus")
 
 	content_stack = Control.new()
 	content_stack.size_flags_horizontal = SIZE_EXPAND_FILL

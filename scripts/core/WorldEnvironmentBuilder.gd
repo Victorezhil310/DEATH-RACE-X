@@ -31,12 +31,21 @@ static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictiona
 		env.fog_density = w["fog_density"]
 	if gfx >= 2:
 		env.glow_enabled = true
-		env.glow_intensity = 0.68
-		env.glow_bloom = 0.20
+		env.glow_intensity = 0.85
+		env.glow_bloom = 0.28
+		env.glow_hdr_threshold = 0.9
+		env.ssao_enabled = (gfx == 3)
 
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
+
+	if gfx >= 2:
+		var probe := ReflectionProbe.new()
+		probe.size = Vector3(120, 40, 120)
+		probe.intensity = 0.85
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		parent.add_child(probe)
 
 	var sun := DirectionalLight3D.new()
 	sun.light_color = w["sun_color"]
