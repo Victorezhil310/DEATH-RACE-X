@@ -1,8 +1,8 @@
 class_name WorldEnvironmentBuilder
 extends RefCounted
 
-## Configures 3D lighting, procedural sky, fog, weather particles, and world props
-## for all 10 DEATH RACE X locations, scaling cleanly to Low/Medium/High/Ultra graphics.
+## Configures realistic 3D lighting, procedural sky, fog, weather particles, PBR road materials,
+## and world props (palms, coastal cliffs, skyscrapers, spires, arches) for all 10 worlds.
 
 static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictionary:
 	var w := WorldRegistry.get_world(world_id)
@@ -12,7 +12,8 @@ static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictiona
 	sky_mat.sky_top_color = w["sky_top"]
 	sky_mat.sky_horizon_color = w["sky_horizon"]
 	sky_mat.ground_bottom_color = w["ground_color"]
-	sky_mat.ground_horizon_color = w["sky_horizon"] * 0.65
+	sky_mat.ground_horizon_color = w["sky_horizon"] * 0.68
+	sky_mat.sun_angle_max = 18.0
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -21,8 +22,8 @@ static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictiona
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.65
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.78
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 
 	if gfx >= 1:
 		env.fog_enabled = true
@@ -30,8 +31,8 @@ static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictiona
 		env.fog_density = w["fog_density"]
 	if gfx >= 2:
 		env.glow_enabled = true
-		env.glow_intensity = 0.75
-		env.glow_bloom = 0.22
+		env.glow_intensity = 0.68
+		env.glow_bloom = 0.20
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -39,10 +40,19 @@ static func setup_world_atmosphere(parent: Node3D, world_id: String) -> Dictiona
 
 	var sun := DirectionalLight3D.new()
 	sun.light_color = w["sun_color"]
-	sun.light_energy = w["sun_energy"]
-	sun.rotation_degrees = Vector3(-42, 32, 0)
+	sun.light_energy = w["sun_energy"] * 1.15
+	sun.rotation_degrees = Vector3(-42, 34, 0)
 	sun.shadow_enabled = gfx >= 1
 	parent.add_child(sun)
+
+	# Cool fill/rim light for realistic metallic reflections on vehicles
+	if gfx >= 1:
+		var rim := DirectionalLight3D.new()
+		rim.light_color = w["neon_color"].lightened(0.35)
+		rim.light_energy = 0.42
+		rim.rotation_degrees = Vector3(-25, -145, 0)
+		rim.shadow_enabled = false
+		parent.add_child(rim)
 
 	var weather := _create_weather_particles(w, gfx)
 	if weather != null:
@@ -55,16 +65,21 @@ static func get_road_material(world_id: String) -> StandardMaterial3D:
 	var w := WorldRegistry.get_world(world_id)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color.WHITE
-	mat.roughness = 0.35 if world_id == "frozen_highway" else 0.72
-	mat.metallic = 0.25
+	mat.roughness = 0.30 if world_id == "frozen_highway" else 0.68
+	mat.metallic = 0.18
 
 	var tex_path := "res://assets/textures/road_asphalt_neon.png"
-	if world_id in ["desert", "jungle", "apocalypse"]:
-		tex_path = "res://assets/textures/road_desert.png"
+	if world_id in ["desert", "jungle"]:
+		tex_path = "res://assets/textures/sand_pbr_albedo.png"
+	elif world_id in ["apocalypse", "bridge"]:
+		tex_path = "res://assets/textures/track_pbr_albedo.png"
 	elif world_id == "frozen_highway":
 		tex_path = "res://assets/textures/road_ice.png"
 	elif world_id in ["volcano", "industrial", "arena"]:
 		tex_path = "res://assets/textures/road_volcano.png"
+
+	if not ResourceLoader.exists(tex_path):
+		tex_path = "res://assets/textures/road_asphalt_neon.png"
 
 	if ResourceLoader.exists(tex_path):
 		mat.albedo_texture = load(tex_path)
@@ -74,14 +89,26 @@ static func get_road_material(world_id: String) -> StandardMaterial3D:
 	return mat
 
 
+static func get_ground_material(world_id: String) -> StandardMaterial3D:
+	var w := WorldRegistry.get_world(world_id)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = w["ground_color"]
+	mat.roughness = 0.90
+	if world_id in ["desert", "jungle"] and ResourceLoader.exists("res://assets/textures/sand_pbr_albedo.png"):
+		mat.albedo_texture = load("res://assets/textures/sand_pbr_albedo.png")
+		mat.albedo_color = Color.WHITE
+		mat.uv1_scale = Vector3(40, 40, 1)
+	return mat
+
+
 static func create_world_prop(world_id: String, rng: RandomNumberGenerator) -> Node3D:
 	var w := WorldRegistry.get_world(world_id)
 	var style: String = w["prop_style"]
 	var node := Node3D.new()
 
 	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = w["ground_color"].lightened(0.20)
-	base_mat.roughness = 0.75
+	base_mat.albedo_color = w["ground_color"].lightened(0.22)
+	base_mat.roughness = 0.72
 
 	var neon_mat := StandardMaterial3D.new()
 	neon_mat.albedo_color = w["neon_color"]
@@ -90,9 +117,21 @@ static func create_world_prop(world_id: String, rng: RandomNumberGenerator) -> N
 	neon_mat.emission_energy_multiplier = 2.4
 
 	var mesh := MeshInstance3D.new()
-	var h := rng.randf_range(7.0, 22.0)
+	var h := rng.randf_range(7.0, 20.0)
 
 	match style:
+		"ancient_pillar", "ruined_pillar":
+			# Tropical Beach-Buggy style palm tree + ancient ruins mix!
+			if rng.randf() < 0.65:
+				return _create_palm_tree(rng)
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 1.1
+			cyl.bottom_radius = 1.5
+			cyl.height = h * 0.55
+			mesh.mesh = cyl
+			mesh.material_override = base_mat
+			mesh.position.y = cyl.height * 0.5
+			node.add_child(mesh)
 		"skyscraper", "ruined_building":
 			var box := BoxMesh.new()
 			box.size = Vector3(rng.randf_range(4.0, 7.5), h, rng.randf_range(4.0, 7.5))
@@ -142,6 +181,40 @@ static func create_world_prop(world_id: String, rng: RandomNumberGenerator) -> N
 			node.add_child(mesh)
 
 	return node
+
+
+static func _create_palm_tree(rng: RandomNumberGenerator) -> Node3D:
+	var tree := Node3D.new()
+	var trunk_mat := StandardMaterial3D.new()
+	trunk_mat.albedo_color = Color(0.42, 0.28, 0.16)
+	trunk_mat.roughness = 0.88
+
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color(0.14, 0.58, 0.20)
+	leaf_mat.roughness = 0.65
+
+	var th := rng.randf_range(6.5, 10.5)
+	var trunk := MeshInstance3D.new()
+	var tcyl := CylinderMesh.new()
+	tcyl.top_radius = 0.24
+	tcyl.bottom_radius = 0.42
+	tcyl.height = th
+	trunk.mesh = tcyl
+	trunk.material_override = trunk_mat
+	trunk.position.y = th * 0.5
+	trunk.rotation_degrees.z = rng.randf_range(-8.0, 8.0)
+	tree.add_child(trunk)
+
+	for k in range(6):
+		var frond := MeshInstance3D.new()
+		var fbox := BoxMesh.new()
+		fbox.size = Vector3(0.75, 0.12, 3.2)
+		frond.mesh = fbox
+		frond.material_override = leaf_mat
+		frond.position = Vector3(0, th, 0)
+		frond.rotation_degrees = Vector3(-22.0, float(k) * 60.0, 0)
+		tree.add_child(frond)
+	return tree
 
 
 static func _create_weather_particles(w: Dictionary, gfx: int) -> GPUParticles3D:

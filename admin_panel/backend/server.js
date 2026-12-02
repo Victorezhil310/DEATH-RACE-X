@@ -1,7 +1,7 @@
 /**
- * DEATH RACE X — Game Command & Admin Dashboard Backend
- * - Locally (127.0.0.1, when ADMIN_PASSWORD is not set): opens straight into Game Command & Live Telemetry.
- * - Production (when ADMIN_PASSWORD is set): enforces server-side Bearer token authentication.
+ * DEATH RACE X — Local Game Server + Optional /admin Command Endpoint
+ * - Root "/" serves the REAL playable 3D WebGL Game (public/) just like https://death-race-x.vercel.app/
+ * - "/admin" serves the Admin Dashboard when needed.
  */
 const http = require("http");
 const fs = require("fs");
@@ -15,7 +15,8 @@ const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const AUTH_REQUIRED = Boolean(ADMIN_PASSWORD);
 const TOKEN_SECRET = process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(32).toString("hex");
-const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
+const PUBLIC_DIR = path.resolve(__dirname, "..", "..", "public");
+const ADMIN_FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 
 function getLocalSavePath() {
@@ -41,30 +42,12 @@ const state = {
   announcements: [
     { id: 1, title: "SEASON 1: DEATH ARENA LIVE", message: "100 Campaign Stages & 20 Vehicles unlocked!", active: true }
   ],
-  dailyRewards: [
-    { day: 1, coins: 500, gems: 5 },
-    { day: 2, coins: 750, gems: 8 },
-    { day: 3, coins: 1000, gems: 12 },
-    { day: 4, coins: 1400, gems: 15 },
-    { day: 5, coins: 1800, gems: 20 },
-    { day: 6, coins: 2400, gems: 25 },
-    { day: 7, coins: 4000, gems: 50 }
-  ],
-  missions: [
-    { id: "daily_run_1500", title: "Neon Sprinter", target: 1500, rewardCoins: 600, rewardGems: 5 },
-    { id: "daily_kill_15", title: "Street Enforcer", target: 15, rewardCoins: 750, rewardGems: 8 },
-    { id: "daily_race_2", title: "Apex Podium", target: 2, rewardCoins: 900, rewardGems: 10 }
-  ],
   players: [
     { uid: "p_omega_01", username: "OMEGA_VEX", email: "omega@example.com", level: 42, coins: 48500, gems: 210, bestScore: 98500, banned: false, lastActive: "2026-12-02" },
     { uid: "p_kaia_02", username: "KAIA_DRIFT", email: "kaia@example.com", level: 37, coins: 31200, gems: 145, bestScore: 84200, banned: false, lastActive: "2026-12-02" },
-    { uid: "p_titan_03", username: "TITAN_99", email: "titan@example.com", level: 31, coins: 22100, gems: 95, bestScore: 71800, banned: false, lastActive: "2026-12-01" },
-    { uid: "p_sus_04", username: "SPEEDHACK_TEST", email: "flag@example.com", level: 4, coins: 0, gems: 0, bestScore: 999999, banned: false, lastActive: "2026-12-02" }
+    { uid: "p_titan_03", username: "TITAN_99", email: "titan@example.com", level: 31, coins: 22100, gems: 95, bestScore: 71800, banned: false, lastActive: "2026-12-01" }
   ],
-  flaggedScores: [
-    { id: "flag_1", uid: "p_sus_04", username: "SPEEDHACK_TEST", mode: "runner", reason: "Impossible runner speed: 240.5 m/s", resolved: false }
-  ],
-  auditLogs: []
+  flaggedScores: []
 };
 
 function signToken(payload) {
@@ -98,22 +81,35 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+function serveStatic(res, baseDir, relPath) {
+  let filePath = path.join(baseDir, relPath === "/" || relPath === "" ? "index.html" : relPath);
+  if (!filePath.startsWith(baseDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(baseDir, "index.html");
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  const mimes = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+    ".txt": "text/plain; charset=utf-8",
+    ".json": "application/json"
+  };
+  res.writeHead(200, { "Content-Type": mimes[ext] || "application/octet-stream" });
+  fs.createReadStream(filePath).pipe(res);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
 
   if (url.pathname === "/api/bootstrap" && req.method === "GET") {
-    return sendJson(res, 200, {
-      authRequired: AUTH_REQUIRED,
-      gameName: "DEATH RACE X",
-      packageName: "com.deathracex.game",
-      firebaseProject: "death-race-x"
-    });
+    return sendJson(res, 200, { authRequired: AUTH_REQUIRED, gameName: "DEATH RACE X", packageName: "com.deathracex.game" });
   }
 
   if (url.pathname === "/api/login" && req.method === "POST") {
-    if (!AUTH_REQUIRED) {
-      return sendJson(res, 200, { ok: true, token: "local-dev-mode", role: "developer" });
-    }
+    if (!AUTH_REQUIRED) return sendJson(res, 200, { ok: true, token: "local-dev-mode", role: "developer" });
     const body = await readBody(req);
     if (body.username === ADMIN_USER && body.password === ADMIN_PASSWORD) {
       const token = signToken({ user: ADMIN_USER, role: "superadmin", exp: Date.now() + 8 * 3600 * 1000 });
@@ -131,19 +127,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/overview" && req.method === "GET") {
-      const localSave = readLocalGameSave();
-      const dau = state.players.filter((p) => p.lastActive === "2026-12-02").length;
       return sendJson(res, 200, {
-        totalPlayers: state.players.length + (localSave ? 1 : 0),
-        dailyActiveUsers: dau + (localSave ? 1 : 0),
-        flaggedCount: state.flaggedScores.filter((f) => !f.resolved).length,
+        totalPlayers: state.players.length,
+        dailyActiveUsers: state.players.length,
+        flaggedCount: state.flaggedScores.length,
         maintenanceMode: state.maintenanceMode,
         announcements: state.announcements,
-        dailyRewards: state.dailyRewards,
-        missions: state.missions,
         flaggedScores: state.flaggedScores,
-        leaderboard: [...state.players].sort((a, b) => b.bestScore - a.bestScore),
-        localGameProfile: localSave
+        leaderboard: state.players,
+        localGameProfile: readLocalGameSave()
       });
     }
 
@@ -155,57 +147,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, launched: true });
     }
 
-    if (url.pathname === "/api/players" && req.method === "GET") {
-      const q = (url.searchParams.get("q") || "").toLowerCase();
-      const filtered = state.players.filter((p) =>
-        p.username.toLowerCase().includes(q) || p.uid.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)
-      );
-      return sendJson(res, 200, { players: filtered });
-    }
-
-    if (url.pathname === "/api/players/ban" && req.method === "POST") {
-      const body = await readBody(req);
-      const p = state.players.find((x) => x.uid === body.uid);
-      if (!p) return sendJson(res, 404, { error: "Player not found" });
-      p.banned = Boolean(body.banned);
-      state.auditLogs.push({ action: p.banned ? "SUSPEND" : "UNBAN", uid: p.uid, by: session.user, at: new Date().toISOString() });
-      return sendJson(res, 200, { ok: true, player: p });
-    }
-
-    if (url.pathname === "/api/maintenance" && req.method === "POST") {
-      const body = await readBody(req);
-      state.maintenanceMode = Boolean(body.enabled);
-      state.auditLogs.push({ action: "MAINTENANCE", enabled: state.maintenanceMode, by: session.user, at: new Date().toISOString() });
-      return sendJson(res, 200, { ok: true, maintenanceMode: state.maintenanceMode });
-    }
-
-    if (url.pathname === "/api/announcements" && req.method === "POST") {
-      const body = await readBody(req);
-      const ann = { id: Date.now(), title: String(body.title || ""), message: String(body.message || ""), active: true };
-      state.announcements.unshift(ann);
-      return sendJson(res, 200, { ok: true, announcements: state.announcements });
-    }
-
-    if (url.pathname === "/api/flags/resolve" && req.method === "POST") {
-      const body = await readBody(req);
-      const fl = state.flaggedScores.find((f) => f.id === body.id);
-      if (fl) fl.resolved = true;
-      return sendJson(res, 200, { ok: true });
-    }
-
     return sendJson(res, 404, { error: "Unknown API route" });
   }
 
-  let filePath = path.join(FRONTEND_DIR, url.pathname === "/" ? "index.html" : url.pathname);
-  if (!filePath.startsWith(FRONTEND_DIR) || !fs.existsSync(filePath)) {
-    filePath = path.join(FRONTEND_DIR, "index.html");
+  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+    const sub = url.pathname.replace(/^\/admin\/?/, "");
+    return serveStatic(res, ADMIN_FRONTEND_DIR, sub);
   }
-  const ext = path.extname(filePath);
-  const mime = ext === ".js" ? "application/javascript" : ext === ".css" ? "text/css" : "text/html";
-  res.writeHead(200, { "Content-Type": mime });
-  fs.createReadStream(filePath).pipe(res);
+
+  return serveStatic(res, PUBLIC_DIR, url.pathname);
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`DEATH RACE X Game Command running on http://${HOST}:${PORT} (authRequired=${AUTH_REQUIRED})`);
+  console.log(`DEATH RACE X 3D Web Game running on http://${HOST}:${PORT}/ (Admin at /admin)`);
 });

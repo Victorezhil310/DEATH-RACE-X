@@ -2,91 +2,256 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DEATH RACE X — RUN. FIGHT. RACE. SURVIVE.</title>
-  <meta name="description" content="DEATH RACE X: 3-in-1 3D Cyberpunk Action Racing Game for Android & Windows PC. 10 Worlds, 100 Campaign Stages, 20 Vehicles, 10 Heroes." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DEATH RACE X — 3D Action Buggy &amp; Combat Racing</title>
+  <meta name="description" content="Play DEATH RACE X in 3D! Beach Buggy style off-road racing, jump ramps, mystery weapons, Infinity Run &amp; Death Fight. Also on Android 13+ &amp; Windows." />
   <link rel="icon" href="assets/app_icon.png" />
-  <link rel="stylesheet" href="site.css" />
+  <style>
+    :root {
+      --red: #ff1e42;
+      --cyan: #00e5ff;
+      --gold: #ffcc29;
+      --purple: #9d4edd;
+      --panel: rgba(8, 12, 24, 0.84);
+      --border: rgba(0, 229, 255, 0.45);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050814; color: #f5f7ff; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    #gl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    #fps-badge {
+      position: fixed; top: 10px; left: 10px; z-index: 40;
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 800;
+      background: rgba(5, 8, 16, 0.78); border: 1px solid var(--cyan); color: #5dff9e;
+      pointer-events: none; letter-spacing: 0.5px;
+    }
+
+    /* Main Menu Overlay */
+    #menu-overlay {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 16px 22px;
+      background: linear-gradient(90deg, rgba(5,8,18,0.88) 0%, rgba(5,8,18,0.35) 52%, rgba(5,8,18,0.75) 100%);
+      pointer-events: none;
+    }
+    #menu-overlay.hidden { display: none; }
+    .interactive { pointer-events: auto; }
+
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 145px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 46px; height: 46px; border-radius: 10px; border: 2px solid var(--red); }
+    .brand h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); letter-spacing: 2px; color: #fff; text-shadow: 0 0 18px rgba(255,30,66,0.8); }
+    .brand span { display: block; font-size: 11px; font-weight: 800; letter-spacing: 3px; color: var(--cyan); }
+
+    .wallet { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--border); padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 14px; }
+    .wallet b { color: var(--gold); }
+
+    .menu-body { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex: 1; min-height: 0; }
+    .menu-card {
+      width: min(470px, 94vw); max-height: 74vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; backdrop-filter: blur(10px); box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+    }
+    .sec-title { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; color: var(--cyan); margin: 12px 0 8px; text-transform: uppercase; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid #2b3863;
+      background: #10172d; color: #dce4ff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill.active { border-color: var(--cyan); background: linear-gradient(90deg, rgba(255,30,66,0.35), rgba(0,229,255,0.25)); color: #fff; }
+    .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+
+    .play-btn {
+      width: 100%; margin-top: 16px; padding: 15px; border: none; border-radius: 12px;
+      background: linear-gradient(90deg, var(--red), var(--purple)); color: #fff;
+      font-size: 18px; font-weight: 900; letter-spacing: 2px; cursor: pointer;
+      box-shadow: 0 8px 26px rgba(255,30,66,0.48);
+    }
+    .play-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+    .promo-art {
+      width: min(380px, 34vw); border-radius: 14px; overflow: hidden;
+      background: var(--panel); border: 1px solid var(--border); padding: 10px;
+    }
+    .promo-art img { width: 100%; border-radius: 10px; display: block; }
+    .promo-art p { margin: 8px 0 0; font-size: 12px; color: #b7c4e6; }
+    @media (max-width: 900px) { .promo-art { display: none; } .top-bar { padding-left: 0; margin-top: 30px; } }
+
+    .menu-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #9fb0d9; }
+    .menu-footer a { color: var(--cyan); text-decoration: none; margin-right: 12px; }
+
+    /* Live Gameplay HUD */
+    #hud { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: none; }
+    #hud.active { display: block; }
+    .hud-top { display: flex; justify-content: center; gap: 22px; padding-top: 12px; flex-wrap: wrap; }
+    .hud-box {
+      background: rgba(6, 10, 22, 0.80); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 16px; text-align: center;
+    }
+    .hud-big { font-size: 24px; font-weight: 900; color: #fff; }
+    .hud-sub { font-size: 11px; color: var(--cyan); font-weight: 700; letter-spacing: 1px; }
+
+    .hud-bl {
+      position: fixed; left: 16px; bottom: 16px; width: min(290px, 60vw);
+      background: rgba(6, 10, 22, 0.82); border: 1px solid rgba(255,30,66,0.65);
+      border-radius: 12px; padding: 10px 14px;
+    }
+    .bar-bg { width: 100%; height: 10px; background: #141c33; border-radius: 99px; overflow: hidden; margin: 4px 0 8px; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; }
+    #hp-fill { background: linear-gradient(90deg, #ff1e42, #ff7b54); }
+    #nitro-fill { background: linear-gradient(90deg, #0095ff, #00f5ff); }
+
+    #minimap { position: fixed; right: 16px; top: 14px; width: 130px; height: 130px; border-radius: 12px; background: rgba(5,9,20,0.78); border: 1px solid var(--border); }
+    .hud-tr-btns { position: fixed; right: 16px; top: 154px; display: flex; gap: 8px; pointer-events: auto; }
+    .hud-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--cyan); background: rgba(10,16,34,0.88); color: #fff; font-weight: 800; cursor: pointer; font-size: 12px; }
+
+    #weapon-pill {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      background: rgba(8,12,24,0.88); border: 2px solid var(--gold); border-radius: 12px;
+      padding: 8px 18px; font-weight: 900; color: var(--gold); font-size: 14px;
+    }
+
+    /* Touch Controls */
+    #touch-controls { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 28; }
+    .t-btn {
+      position: fixed; pointer-events: auto; width: 66px; height: 66px; border-radius: 50%;
+      background: rgba(10,18,38,0.65); border: 2px solid var(--cyan); color: #fff; font-weight: 900; font-size: 13px;
+    }
+    @media (hover: none) and (pointer: coarse) { #touch-controls.active { display: block; } }
+
+    #result-modal {
+      position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+      background: rgba(4, 6, 14, 0.82); backdrop-filter: blur(6px);
+    }
+    #result-modal.active { display: flex; }
+  </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="brand">
-      <img src="assets/app_icon.png" alt="DEATH RACE X Icon" />
-      <span>DEATH RACE X</span>
-    </div>
-    <nav class="nav-links">
-      <a href="index.html">Home</a>
-      <a href="#modes">Game Modes</a>
-      <a href="#worlds">10 Worlds</a>
-      <a href="support.html">Support</a>
-      <a href="privacy-policy.html">Privacy Policy</a>
-      <a href="terms.html">Terms</a>
-      <a href="delete-account.html">Account Deletion</a>
-    </nav>
-  </header>
+  <canvas id="gl-canvas"></canvas>
+  <div id="fps-badge">FPS: -- | -- ms</div>
 
-  <section class="hero">
-    <span class="badge">ANDROID 13+ (API 35) &amp; WINDOWS PC • GODOT 4 3D</span>
-    <h1>DEATH RACE X</h1>
-    <p class="tagline">RUN. FIGHT. RACE. SURVIVE.</p>
-    <p style="max-width:680px;margin:0 auto;color:#d6e0ff;">
-      Enter the neon combat circuits across 10 apocalyptic worlds and 100 progressive campaign stages.
-      Outrun hunter drones, crush sector bosses, and dominate armed cyber-street races.
-    </p>
-    <div class="cta-row">
-      <a class="btn primary" href="https://github.com/Victorezhil310/DEATH-RACE-X" target="_blank" rel="noopener">VIEW SOURCE ON GITHUB</a>
-      <a class="btn" href="support.html">SUPPORT &amp; STORE INFO</a>
-    </div>
-  </section>
-
-  <main class="wrap">
-    <section id="modes">
-      <h2>Three Explosive 3D Game Modes</h2>
-      <div class="grid-3">
-        <article class="card">
-          <h3>MODE A — INFINITY RUN</h3>
-          <p>High-speed 3-lane endless runner. Jump barriers, slide under laser traps, sprint past moving traffic, and outrun hunter drones using 6 power-ups.</p>
-        </article>
-        <article class="card">
-          <h3>MODE B — DEATH FIGHT</h3>
-          <p>Third-person 3D melee &amp; ranged combat with combo multipliers, dodges, blocks, character ultimates, enemy squads, and multi-phase sector bosses.</p>
-        </article>
-        <article class="card">
-          <h3>MODE C — DEATH RACE</h3>
-          <p>Armed arcade vehicle racing with drifting, nitro boosts, 20 customizable vehicles, machine guns, rockets, EMP disruptors, and proximity mines.</p>
-        </article>
+  <!-- 3D Interactive Main Menu -->
+  <div id="menu-overlay">
+    <div class="top-bar interactive">
+      <div class="brand">
+        <img src="assets/app_icon.png" alt="DEATH RACE X" />
+        <div>
+          <h1>DEATH RACE X</h1>
+          <span>RUN. FIGHT. RACE. SURVIVE.</span>
+        </div>
       </div>
-    </section>
-
-    <section id="worlds" style="margin-top:36px;">
-      <h2>10 Worlds • 100 Campaign Stages</h2>
-      <div class="worlds-list">
-        <span class="world-pill">1. NEON CITY</span>
-        <span class="world-pill">2. DESERT WASTELAND</span>
-        <span class="world-pill">3. FROZEN HIGHWAY</span>
-        <span class="world-pill">4. JUNGLE RUINS</span>
-        <span class="world-pill">5. VOLCANO ZONE</span>
-        <span class="world-pill">6. INDUSTRIAL HELL</span>
-        <span class="world-pill">7. APOCALYPSE TOWN</span>
-        <span class="world-pill">8. SKYLINE BRIDGE</span>
-        <span class="world-pill">9. UNDERGROUND CITY</span>
-        <span class="world-pill">10. DEATH ARENA</span>
+      <div class="wallet">
+        <span>LV <b id="ui-lv">1</b></span> |
+        <span>COINS <b id="ui-coins">2500</b></span> |
+        <span>GEMS <b id="ui-gems">50</b></span>
       </div>
-    </section>
+    </div>
 
-    <section style="margin-top:36px;" class="card">
-      <h3>Google Play &amp; Platform Details</h3>
-      <p><strong>Android Package ID:</strong> <code>com.deathracex.game</code> • <strong>Target SDK:</strong> Android 15 (API 35, Android 13+ compatible) • <strong>App-Ads Verified:</strong> <a href="/app-ads.txt">/app-ads.txt</a></p>
-      <p class="muted" style="color:var(--muted);margin-bottom:0;">
-        Coins and Gems in DEATH RACE X are virtual in-game currencies with zero cash value.
-      </p>
-    </section>
-  </main>
+    <div class="menu-body">
+      <div class="menu-card interactive">
+        <div class="sec-title">1. Game Mode</div>
+        <div class="pill-row" id="mode-pills">
+          <button class="pill active" data-mode="race">DEATH RACE (BUGGY)</button>
+          <button class="pill" data-mode="runner">INFINITY RUN</button>
+          <button class="pill" data-mode="combat">DEATH FIGHT</button>
+        </div>
 
-  <footer>
-    &copy; 2026 DEATH RACE X Studio • <a href="privacy-policy.html">Privacy Policy</a> • <a href="terms.html">Terms</a> • <a href="delete-account.html">Delete Account</a> • <a href="/app-ads.txt">app-ads.txt</a>
-  </footer>
+        <div class="sec-title">2. 3D World Circuit</div>
+        <div class="pill-row" id="world-pills">
+          <button class="pill active" data-world="beach">TROPICAL COVE</button>
+          <button class="pill" data-world="neon">NEON CITY</button>
+          <button class="pill" data-world="volcano">VOLCANO ZONE</button>
+          <button class="pill" data-world="ice">FROZEN HIGHWAY</button>
+          <button class="pill" data-world="arena">DEATH ARENA</button>
+        </div>
+
+        <div class="sec-title">3. 3D Vehicle Showroom</div>
+        <div class="pill-row" id="car-pills">
+          <button class="pill active" data-car="buggy">DUNE PREDATOR</button>
+          <button class="pill" data-car="super">SPECTRE GT</button>
+          <button class="pill" data-car="muscle">V8 MARAUDER</button>
+          <button class="pill" data-car="hyper">DEATH APEX-X</button>
+        </div>
+
+        <div class="sec-title">4. Custom Paint &amp; Quality</div>
+        <div class="pill-row" style="align-items:center;">
+          <div class="swatch" style="background:#ff1e42" data-color="#ff1e42"></div>
+          <div class="swatch" style="background:#00e5ff" data-color="#00e5ff"></div>
+          <div class="swatch" style="background:#ffcc29" data-color="#ffcc29"></div>
+          <div class="swatch" style="background:#a833ff" data-color="#a833ff"></div>
+          <div class="swatch" style="background:#26f275" data-color="#26f275"></div>
+          <button class="pill active" id="gfx-btn" style="margin-left:auto;">GFX: ULTRA</button>
+        </div>
+
+        <button class="play-btn" id="start-btn">RACE NOW (3D)</button>
+        <p style="font-size:11px;color:#9fb0d9;margin:10px 0 0;">
+          Controls: <b>WASD / Arrows</b> Drive &amp; Steer • <b>Space</b> Drift / Jump • <b>Shift</b> Nitro • <b>F</b> Fire Mystery Weapon
+        </p>
+      </div>
+
+      <div class="promo-art interactive">
+        <img src="assets/beach_key_art.png" alt="DEATH RACE X Beach Buggy Combat" />
+        <p><b>Beach Buggy Combat + Realistic PBR Physics:</b> Smash floating Mystery Crates, hit Jump Ramps &amp; Turbo Pads, drift corners, and blast 5 AI rivals! Package: <code>com.deathracex.game</code></p>
+      </div>
+    </div>
+
+    <div class="menu-footer interactive">
+      <div>
+        <a href="https://death-race-x.vercel.app/" target="_blank" rel="noopener">death-race-x.vercel.app</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="terms.html">Terms</a>
+        <a href="support.html">Support</a>
+        <a href="delete-account.html">Account Deletion</a>
+        <a href="app-ads.txt">app-ads.txt</a>
+      </div>
+      <div>Android 13+ (API 35) &amp; Windows PC • Godot 4 + WebGL 3D</div>
+    </div>
+  </div>
+
+  <!-- Live 3D Gameplay HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-box"><div class="hud-big" id="hud-pos">1 / 6</div><div class="hud-sub" id="hud-pos-lbl">POSITION</div></div>
+      <div class="hud-box"><div class="hud-big" id="hud-lap">LAP 1/3</div><div class="hud-sub" id="hud-world-lbl">TROPICAL COVE</div></div>
+      <div class="hud-box"><div class="hud-big" id="hud-spd">0 KM/H</div><div class="hud-sub" id="hud-score">SCORE: 0</div></div>
+    </div>
+
+    <canvas id="minimap" width="130" height="130"></canvas>
+    <div class="hud-tr-btns">
+      <button class="hud-btn" id="cam-btn">CAM</button>
+      <button class="hud-btn" id="exit-btn">MENU</button>
+    </div>
+
+    <div class="hud-bl">
+      <div style="font-size:11px;font-weight:800;">ARMOR / HP</div>
+      <div class="bar-bg"><div class="bar-fill" id="hp-fill"></div></div>
+      <div style="font-size:11px;font-weight:800;">NITRO TURBO</div>
+      <div class="bar-bg"><div class="bar-fill" id="nitro-fill"></div></div>
+    </div>
+
+    <div id="weapon-pill">WEAPON: TWIN MG [F]</div>
+  </div>
+
+  <!-- Mobile Touch Pad -->
+  <div id="touch-controls">
+    <button class="t-btn" id="tb-left" style="left:16px;bottom:110px;">◀</button>
+    <button class="t-btn" id="tb-right" style="left:94px;bottom:110px;">▶</button>
+    <button class="t-btn" id="tb-nitro" style="right:164px;bottom:110px;border-color:#00e5ff;">NITRO</button>
+    <button class="t-btn" id="tb-drift" style="right:90px;bottom:110px;border-color:#ffcc29;">DRIFT</button>
+    <button class="t-btn" id="tb-fire" style="right:16px;bottom:110px;border-color:#ff1e42;">FIRE</button>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div id="result-modal">
+    <div class="menu-card" style="text-align:center;">
+      <h2 id="res-title" style="margin-top:0;font-size:32px;color:#5dff9e;">FINISH!</h2>
+      <p id="res-body" style="font-size:16px;"></p>
+      <button class="play-btn" id="res-again">RACE AGAIN</button>
+      <button class="play-btn" id="res-menu" style="background:#151d36;border:1px solid var(--cyan);margin-top:10px;">MAIN MENU</button>
+    </div>
+  </div>
 
   <script type="module" src="firebase-init.js"></script>
+  <script type="module" src="game3d.js"></script>
 </body>
 </html>

@@ -11,4 +11,9 @@ Enter the neon underworld of **DEATH RACE X** — three adrenaline-charged 3D ga
 
 Explore **10 unique 3D worlds** and conquer **100 progressive campaign stages** from Neon City to Death Arena!
 
-**Support Page / Contact:** `support@deathracex.example.com` (update to your production domain before publishing).
+**Official Website & Playable Web Preview:** `https://death-race-x.vercel.app/`
+**Privacy Policy URL:** `https://death-race-x.vercel.app/privacy-policy.html`
+**Account Deletion URL:** `https://death-race-x.vercel.app/delete-account.html`
+**Support URL:** `https://death-race-x.vercel.app/support.html`
+**app-ads.txt URL:** `https://death-race-x.vercel.app/app-ads.txt`
+**Android Package Name:** `com.deathracex.game`
