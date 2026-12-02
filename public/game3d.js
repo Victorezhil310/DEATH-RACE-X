@@ -1,4 +1,8 @@
-import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 // ============================================================================
 // DEATH RACE X v1.0 — Photorealistic-Style 3D Engine
@@ -34,8 +38,39 @@ function persistSave() {
 }
 persistSave();
 
-// Synthesized WebAudio
+// Synthesized WebAudio + Continuous V8/Turbo Engine Roar
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let engOsc1 = null, engOsc2 = null, engGain = null;
+function startEngineAudio() {
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (engOsc1) return;
+  engOsc1 = audioCtx.createOscillator();
+  engOsc2 = audioCtx.createOscillator();
+  engGain = audioCtx.createGain();
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = "lowpass";
+  filt.frequency.value = 420;
+  engOsc1.type = "sawtooth";
+  engOsc2.type = "triangle";
+  engOsc1.frequency.value = 55;
+  engOsc2.frequency.value = 110;
+  engGain.gain.value = 0.0;
+  engOsc1.connect(filt);
+  engOsc2.connect(filt);
+  filt.connect(engGain).connect(audioCtx.destination);
+  engOsc1.start();
+  engOsc2.start();
+}
+function updateEngineAudio(speedVal, maxSpd, isNitro, active) {
+  if (!engGain) return;
+  if (!active) { engGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08); return; }
+  const ratio = Math.min(1.4, Math.abs(speedVal) / Math.max(1, maxSpd));
+  const gearSaw = (ratio * 5.0) % 1.0;
+  const baseHz = 46 + ratio * 95 + gearSaw * 28 + (isNitro ? 34 : 0);
+  engOsc1.frequency.setTargetAtTime(baseHz, audioCtx.currentTime, 0.04);
+  engOsc2.frequency.setTargetAtTime(baseHz * 2.01, audioCtx.currentTime, 0.04);
+  engGain.gain.setTargetAtTime(0.025 + ratio * 0.045 + (isNitro ? 0.02 : 0), audioCtx.currentTime, 0.06);
+}
 function playTone(freq, dur, type = "sawtooth", gainVal = 0.07, slideTo = null) {
   if (audioCtx.state === "suspended") audioCtx.resume();
   const osc = audioCtx.createOscillator();
@@ -64,6 +99,76 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 950);
 const texLoader = new THREE.TextureLoader();
 
+// Post-Processing HDR Bloom Pipeline
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.48, 0.45, 0.82);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
+// Real-Time Particle VFX Engine (Smoke, Sparks, Explosions, Dust)
+const vfxParticles = [];
+const vfxSmokeGeo = new THREE.SphereGeometry(0.32, 6, 6);
+const vfxSparkGeo = new THREE.BoxGeometry(0.12, 0.12, 0.35);
+function spawnVfx(pos, vel, colorHex, size = 1.0, life = 0.55, isSpark = false) {
+  if (vfxParticles.length > 160) return;
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: isSpark ? 0.95 : 0.48 });
+  const m = new THREE.Mesh(isSpark ? vfxSparkGeo : vfxSmokeGeo, mat);
+  m.position.copy(pos);
+  m.scale.setScalar(size);
+  worldGroup.add(m);
+  vfxParticles.push({ mesh: m, vel: vel.clone(), life, maxLife: life, isSpark });
+}
+function spawnExplosion(pos, colorHex = 0xff6600) {
+  for (let i = 0; i < 16; i++) {
+    const v = new THREE.Vector3((Math.random() - 0.5) * 22, Math.random() * 14 + 2, (Math.random() - 0.5) * 22);
+    spawnVfx(pos, v, i % 2 === 0 ? colorHex : 0xffcc29, 1.4 + Math.random(), 0.55 + Math.random() * 0.3, i % 3 === 0);
+  }
+}
+function stepVfx(dt) {
+  for (let i = vfxParticles.length - 1; i >= 0; i--) {
+    const p = vfxParticles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      worldGroup.remove(p.mesh);
+      p.mesh.material.dispose();
+      vfxParticles.splice(i, 1);
+      continue;
+    }
+    if (p.isSpark) p.vel.y -= 28 * dt;
+    else { p.vel.y += 2.2 * dt; p.mesh.scale.addScalar(dt * 1.9); }
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.mesh.material.opacity = Math.max(0, (p.life / p.maxLife) * (p.isSpark ? 0.95 : 0.45));
+  }
+}
+
+// Dynamic Radial Speed Lines Overlay
+const speedCanvas = document.getElementById("speed-lines");
+const speedCtx = speedCanvas.getContext("2d");
+function drawSpeedLines(intensity) {
+  if (speedCanvas.width !== window.innerWidth || speedCanvas.height !== window.innerHeight) {
+    speedCanvas.width = window.innerWidth;
+    speedCanvas.height = window.innerHeight;
+  }
+  speedCtx.clearRect(0, 0, speedCanvas.width, speedCanvas.height);
+  if (intensity <= 0.05) return;
+  const cx = speedCanvas.width * 0.5, cy = speedCanvas.height * 0.5;
+  const maxR = Math.hypot(cx, cy);
+  speedCtx.strokeStyle = `rgba(180, 240, 255, ${(intensity * 0.32).toFixed(2)})`;
+  speedCtx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + Math.random() * 0.12;
+    const r0 = maxR * (0.58 + Math.random() * 0.16);
+    const r1 = maxR * 0.98;
+    speedCtx.beginPath();
+    speedCtx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    speedCtx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    speedCtx.stroke();
+  }
+}
+
 // Build procedural studio + sky PMREM cubemap so metallic clearcoat paint & glass gleam realistically
 function buildEnvReflections(isNight = false) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -84,6 +189,7 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
 });
 
 // Controls & State
@@ -464,12 +570,14 @@ let playerState = {};
 
 function clearGameWorld() {
   worldGroup.clear();
+  vfxParticles.length = 0;
   streetCars = []; aiRacers = []; crates = []; ramps = []; boostPads = [];
   projectiles = []; skidmarks = []; runnerObstacles = []; runnerCoins = []; fightEnemies = [];
   TRACK_PTS.length = 0; TRACK_DIRS.length = 0;
 }
 
 function startSession() {
+  startEngineAudio();
   if (audioCtx.state === "suspended") audioCtx.resume();
   inGame = true;
   document.getElementById("menu-overlay").classList.add("hidden");
@@ -521,18 +629,33 @@ function initStreetMode() {
   streetGround.receiveShadow = true;
   worldGroup.add(streetGround);
 
-  // Brick Buildings, Storefronts ("PARADISE", "APEX MOTORS"), Fire Escapes & Streetlamps
+  // Procedural Lit Apartment Windows Texture for Realistic Night City Buildings
+  const winCan = document.createElement("canvas");
+  winCan.width = 128; winCan.height = 128;
+  const wctx = winCan.getContext("2d");
+  wctx.fillStyle = "#2b1c1a"; wctx.fillRect(0, 0, 128, 128);
+  for (let wy = 8; wy < 120; wy += 20) {
+    for (let wx = 8; wx < 120; wx += 20) {
+      const lit = Math.random() > 0.35;
+      wctx.fillStyle = lit ? (Math.random() > 0.3 ? "#ffd27d" : "#7ee8ff") : "#12131c";
+      wctx.fillRect(wx, wy, 11, 13);
+    }
+  }
+  const winTex = new THREE.CanvasTexture(winCan);
+  winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
+  winTex.repeat.set(2, 3);
+
   const bldgMats = [
-    new THREE.MeshStandardMaterial({ color: 0x3b2420, roughness: 0.85 }),
-    new THREE.MeshStandardMaterial({ color: 0x2d2c36, roughness: 0.85 }),
-    new THREE.MeshStandardMaterial({ color: 0x453b2c, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({ map: winTex, color: 0xd8a898, emissive: 0x22160c, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ map: winTex, color: 0xaab4c8, emissive: 0x101828, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ map: winTex, color: 0xc8b896, emissive: 0x201a0c, roughness: 0.78 })
   ];
   const neonColors = [0xff2a6d, 0x05d9e8, 0xffcc29, 0xb624ff];
 
   for (let gx = -90; gx <= 90; gx += 45) {
     for (let gz = -90; gz <= 90; gz += 45) {
       if (Math.abs(gx) < 18 && Math.abs(gz) < 18) continue; // Center avenue open
-      const h = 16 + ((Math.abs(gx + gz) * 7) % 16);
+      const h = 18 + ((Math.abs(gx + gz) * 7) % 18);
       const b = new THREE.Mesh(new THREE.BoxGeometry(22, h, 22), bldgMats[Math.abs(gx + gz) % 3]);
       b.position.set(gx, h * 0.5, gz);
       b.castShadow = true; b.receiveShadow = true;
@@ -540,13 +663,13 @@ function initStreetMode() {
 
       // Glowing Storefront Sign
       const nc = neonColors[Math.abs(gx * 3 + gz) % neonColors.length];
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(10, 1.6, 0.3), new THREE.MeshBasicMaterial({ color: nc }));
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(11, 1.7, 0.35), new THREE.MeshBasicMaterial({ color: nc }));
       sign.position.set(gx, 4.4, gz + (gz < 0 ? 11.2 : -11.2));
       worldGroup.add(sign);
 
       // Warm Streetlamp Pool
       if (Math.abs(gx) <= 45 && Math.abs(gz) <= 45) {
-        const pl = new THREE.PointLight(nc, 22, 28);
+        const pl = new THREE.PointLight(nc, 26, 32);
         pl.position.set(gx * 0.65, 5.5, gz * 0.65);
         worldGroup.add(pl);
       }
@@ -824,8 +947,10 @@ function animate(now) {
   document.getElementById("gta-clock").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
   if (!inGame) {
+    updateEngineAudio(0, 1, false, false);
+    drawSpeedLines(0);
     if (showroomCar) showroomCar.root.rotation.y += dt * 0.42;
-    renderer.render(scene, camera);
+    if (ultraGfx) composer.render(); else renderer.render(scene, camera);
     return;
   }
 
@@ -834,7 +959,8 @@ function animate(now) {
   else if (selectedMode === "runner") stepRunner(dt);
   else stepCombat(dt);
 
-  renderer.render(scene, camera);
+  stepVfx(dt);
+  if (ultraGfx) composer.render(); else renderer.render(scene, camera);
 }
 
 function stepStreet(dt) {
@@ -962,12 +1088,13 @@ function stepRace(dt) {
     st.nitro = Math.min(st.maxNitro, st.nitro + 14 * dt);
     st.skidT -= dt;
     if (st.skidT <= 0) {
-      st.skidT = 0.05;
+      st.skidT = 0.045;
       const sk = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.2), new THREE.MeshBasicMaterial({ color: 0x0a0a0c, transparent: true, opacity: 0.45 }));
       sk.rotation.x = -Math.PI / 2; sk.rotation.z = st.heading;
       sk.position.copy(playerObj.root.position); sk.position.y += 0.04;
       worldGroup.add(sk); skidmarks.push(sk);
       if (skidmarks.length > 90) worldGroup.remove(skidmarks.shift());
+      spawnVfx(playerObj.root.position.clone().add(new THREE.Vector3(0, 0.35, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, 1.5, (Math.random() - 0.5) * 3), 0xdbe2ef, 1.1, 0.5, false);
     }
   } else {
     st.drift = THREE.MathUtils.lerp(st.drift, 0, dt * 9);
@@ -992,6 +1119,10 @@ function stepRace(dt) {
     offVec.setLength(TRACK_HALF_W - 1.2);
     playerObj.root.position.x = center.x + offVec.x;
     playerObj.root.position.z = center.z + offVec.z;
+    if (Math.abs(st.speed) > 18) {
+      st.camShake = 0.55;
+      spawnVfx(playerObj.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3((Math.random() - 0.5) * 14, 6, (Math.random() - 0.5) * 14), 0xffaa33, 0.9, 0.35, true);
+    }
     st.speed *= 0.94;
   }
 
@@ -1003,19 +1134,32 @@ function stepRace(dt) {
   }
   for (const rp of ramps) {
     if (playerObj.root.position.distanceTo(rp) < 4.5 && st.y <= center.y + 0.5 && st.speed > 20) {
-      st.vy = 13.0; playTone(300, 0.2, "triangle", 0.08, 700);
+      st.vy = 13.5; playTone(300, 0.2, "triangle", 0.08, 700);
     }
   }
-  st.vy -= 28 * dt; st.y += st.vy * dt;
-  if (st.y <= center.y) { st.y = center.y; st.vy = 0; }
+  st.vy -= 28 * dt;
+  const prevVy = st.vy;
+  st.y += st.vy * dt;
+  if (st.y <= center.y) {
+    if (prevVy < -6.0) {
+      st.suspY = -0.22;
+      st.camShake = 0.65;
+      spawnExplosion(playerObj.root.position.clone(), 0xc2b280);
+    }
+    st.y = center.y; st.vy = 0;
+  }
   playerObj.root.position.y = st.y;
 
-  // Suspension Roll & Squat/Dive Pitch
-  playerObj.bodyPivot.rotation.z = THREE.MathUtils.lerp(playerObj.bodyPivot.rotation.z, -steer * 0.13, dt * 9);
-  playerObj.bodyPivot.rotation.x = THREE.MathUtils.lerp(playerObj.bodyPivot.rotation.x, THREE.MathUtils.clamp(-accelForce * 0.0022, -0.08, 0.08), dt * 8);
-  for (const spv of playerObj.steerPivots) spv.rotation.y = THREE.MathUtils.lerp(spv.rotation.y, steer * 0.42, dt * 12);
-  for (const wh of playerObj.wheels) wh.rotation.x -= st.speed * dt * 0.6;
-  for (const fl of playerObj.flames) { fl.visible = nitro; if (nitro) fl.scale.y = 0.8 + Math.random() * 0.5; }
+  // Suspension Roll, Squat/Dive Pitch & Landing Compression
+  st.suspY = THREE.MathUtils.lerp(st.suspY || 0, 0, dt * 10);
+  playerObj.bodyPivot.position.y = st.suspY;
+  playerObj.bodyPivot.rotation.z = THREE.MathUtils.lerp(playerObj.bodyPivot.rotation.z, -steer * 0.14, dt * 9);
+  playerObj.bodyPivot.rotation.x = THREE.MathUtils.lerp(playerObj.bodyPivot.rotation.x, THREE.MathUtils.clamp(-accelForce * 0.0024, -0.09, 0.09), dt * 8);
+  for (const spv of playerObj.steerPivots) spv.rotation.y = THREE.MathUtils.lerp(spv.rotation.y, steer * 0.44, dt * 12);
+  for (const wh of playerObj.wheels) wh.rotation.x -= st.speed * dt * 0.65;
+  for (const fl of playerObj.flames) { fl.visible = nitro; if (nitro) fl.scale.y = 0.85 + Math.random() * 0.55; }
+  updateEngineAudio(st.speed, sp.maxSpd, nitro, true);
+  drawSpeedLines(Math.max(0, (Math.abs(st.speed) - sp.maxSpd * 0.68) / (sp.maxSpd * 0.55)) + (nitro ? 0.35 : 0));
 
   const cpList = [0, 38, 75, 112];
   if (Math.abs(bestIdx - cpList[st.nextCp]) <= 5) {
@@ -1057,10 +1201,13 @@ function stepRace(dt) {
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i]; p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt);
+    spawnVfx(p.mesh.position, new THREE.Vector3(0, 1, 0), 0xff8833, 0.65, 0.22, false);
     let hit = false;
     for (const r of aiRacers) {
       if (r.respawn <= 0 && r.vis.root.position.distanceTo(p.mesh.position) < 3.4) {
         r.hp -= 55; r.stun = 2.0; hit = true;
+        st.camShake = 0.7;
+        spawnExplosion(p.mesh.position, 0xff4500);
         if (r.hp <= 0) { r.respawn = 4; r.vis.root.visible = false; st.wrecked++; st.score += 500; }
         playTone(140, 0.25, "sawtooth", 0.1, 45);
         break;
@@ -1069,8 +1216,10 @@ function stepRace(dt) {
     if (hit || p.life <= 0) { worldGroup.remove(p.mesh); projectiles.splice(i, 1); }
   }
 
+  st.camShake = Math.max(0, (st.camShake || 0) - dt * 2.4);
+  const shakeVec = new THREE.Vector3((Math.random() - 0.5) * st.camShake * 0.5, (Math.random() - 0.5) * st.camShake * 0.5, 0);
   const distCam = camMode === 0 ? 9.6 : 13.8;
-  const targetCam = playerObj.root.position.clone().add(new THREE.Vector3(Math.sin(st.heading) * distCam, 3.8, Math.cos(st.heading) * distCam));
+  const targetCam = playerObj.root.position.clone().add(new THREE.Vector3(Math.sin(st.heading) * distCam, 3.8, Math.cos(st.heading) * distCam)).add(shakeVec);
   camera.position.lerp(targetCam, dt * 9);
   camera.lookAt(playerObj.root.position.clone().addScaledVector(fwd, 9).add(new THREE.Vector3(0, 1.2, 0)));
   camera.fov = THREE.MathUtils.lerp(camera.fov, nitro ? 76 : 62, dt * 6);

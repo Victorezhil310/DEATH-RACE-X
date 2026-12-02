@@ -246,6 +246,29 @@ func _spawn_player(vid: String, v_upg: Dictionary, wid: String) -> void:
 	player_car.rotation.y = heading
 	add_child(player_car)
 
+	drift_smoke = GPUParticles3D.new()
+	drift_smoke.amount = 48
+	drift_smoke.lifetime = 0.55
+	drift_smoke.emitting = false
+	var sm_mat := ParticleProcessMaterial.new()
+	sm_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sm_mat.emission_box_extents = Vector3(0.9, 0.1, 0.4)
+	sm_mat.gravity = Vector3(0, 2.2, 0)
+	sm_mat.initial_velocity_min = 1.0
+	sm_mat.initial_velocity_max = 3.0
+	sm_mat.scale_min = 0.6
+	sm_mat.scale_max = 1.6
+	drift_smoke.process_material = sm_mat
+	var sm_mesh := SphereMesh.new()
+	sm_mesh.radius = 0.28
+	var sm_albedo := StandardMaterial3D.new()
+	sm_albedo.albedo_color = Color(0.85, 0.88, 0.92, 0.42)
+	sm_albedo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm_mesh.material = sm_albedo
+	drift_smoke.draw_pass_1 = sm_mesh
+	drift_smoke.position = Vector3(0, 0.25, 1.8)
+	player_car.add_child(drift_smoke)
+
 
 func _spawn_ai_rivals() -> void:
 	var rival_count := int(stage_cfg.get("rival_count", 4))
@@ -403,13 +426,17 @@ func _process(delta: float) -> void:
 	else:
 		nitro = minf(max_nitro, nitro + 6.0 * delta)
 
-	if want_brake and abs(speed) > 12.0 and abs(steer) > 0.1:
+	var is_drifting := want_brake and abs(speed) > 12.0 and abs(steer) > 0.1
+	if is_drifting:
 		drift_angle = lerpf(drift_angle, steer * 0.38, delta * 8.0)
 		nitro = minf(max_nitro, nitro + 15.0 * delta)
 		if rng.randf() < 0.08:
 			AudioManager.play_sfx("sfx_screech", 1.0, -8.0)
 	else:
 		drift_angle = lerpf(drift_angle, 0.0, delta * 9.0)
+
+	if drift_smoke != null:
+		drift_smoke.emitting = is_drifting or want_nitro
 
 	if want_brake and abs(steer) <= 0.1:
 		speed = move_toward(speed, 0.0, brake_rate * delta)
@@ -431,11 +458,13 @@ func _process(delta: float) -> void:
 	_constrain_to_track()
 	_update_vertical_physics(delta)
 
-	# Realistic body roll, acceleration pitch, front wheel steering & spinning
+	# Realistic body roll, acceleration pitch, suspension bounce, front wheel steering & spinning
 	if player_visual.has("body_group"):
 		var bg: Node3D = player_visual["body_group"]
-		body_roll = lerpf(body_roll, -steer * clampf(abs(speed) / 38.0, 0.0, 1.0) * 0.12, delta * 9.0)
-		body_pitch = lerpf(body_pitch, -0.05 if want_nitro else (0.04 if want_brake else 0.0), delta * 8.0)
+		body_roll = lerpf(body_roll, -steer * clampf(abs(speed) / 38.0, 0.0, 1.0) * 0.14, delta * 9.0)
+		body_pitch = lerpf(body_pitch, -0.06 if want_nitro else (0.05 if want_brake else 0.0), delta * 8.0)
+		susp_bounce = lerpf(susp_bounce, 0.0, delta * 10.0)
+		bg.position.y = susp_bounce
 		bg.rotation.z = body_roll
 		bg.rotation.x = body_pitch
 
@@ -460,11 +489,13 @@ func _process(delta: float) -> void:
 	_update_pickups(delta)
 
 	if cam != null:
+		cam_shake = maxf(0.0, cam_shake - delta * 2.5)
+		var shake_off := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * cam_shake * 0.25
 		var cam_back := Vector3(sin(heading), 0, cos(heading)) * 9.8
-		var desired := player_car.position + cam_back + Vector3(0, 4.3, 0)
+		var desired := player_car.position + cam_back + Vector3(0, 4.3, 0) + shake_off
 		cam.position = cam.position.lerp(desired, delta * 9.0)
 		cam.look_at(player_car.position + move_fwd * 8.5 + Vector3(0, 1.2, 0), Vector3.UP)
-		cam.fov = lerpf(cam.fov, 80.0 if want_nitro else 66.0, delta * 6.0)
+		cam.fov = lerpf(cam.fov, 82.0 if want_nitro else 66.0, delta * 6.0)
 
 	var rank := _compute_rank()
 	score = int(player_progress * 25.0) + rivals_wrecked * 450
@@ -525,8 +556,12 @@ func _update_vertical_physics(delta: float) -> void:
 			AudioManager.play_sfx("sfx_punch", 1.2)
 
 	vel_y -= 26.0 * delta
+	var prev_vy := vel_y
 	car_y += vel_y * delta
 	if car_y <= ground_y:
+		if prev_vy < -5.5:
+			susp_bounce = -0.18
+			cam_shake = 0.65
 		car_y = ground_y
 		vel_y = 0.0
 	player_car.position.y = car_y

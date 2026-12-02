@@ -6,6 +6,14 @@
   <title>DEATH RACE X — 3D Street, Coastal &amp; Action Racing (v1.0)</title>
   <meta name="description" content="DEATH RACE X v1.0: Playable 3D Open-Street Freeroam, Coastal Highway &amp; Beach Buggy Combat Racing on PC, Android Phone, Tablet, and TV." />
   <link rel="icon" href="assets/app_icon.png" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
     :root {
       --red: #ff1e42;
@@ -153,6 +161,7 @@
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <canvas id="speed-lines" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:24;"></canvas>
   <div id="fps-badge">FPS: -- | -- ms</div>
 
   <!-- 3D Showroom Menu -->
