@@ -3,38 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DEATH RACE X — Admin Command Center</title>
+  <title>DEATH RACE X — Game Command & Live Telemetry</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">DEATH RACE X <span>ADMIN COMMAND</span></div>
-    <div id="session-bar" class="hidden">
+    <div class="brand">DEATH RACE X <span>GAME COMMAND CENTER</span></div>
+    <div id="session-bar" class="row">
+      <button id="launch-game-btn" class="btn primary">LAUNCH GAME (3D)</button>
       <button id="maint-btn" class="btn danger">MAINTENANCE: OFF</button>
-      <button id="logout-btn" class="btn">LOGOUT</button>
+      <button id="logout-btn" class="btn hidden">LOCK</button>
     </div>
   </header>
 
-  <main id="login-view" class="card login-card">
-    <h2>Administrator Sign-In</h2>
-    <p class="muted">Authorized personnel only. Role-based access verified server-side.</p>
-    <input id="login-user" type="text" placeholder="Admin Username" value="admin" />
-    <input id="login-pass" type="password" placeholder="Admin Password" />
-    <button id="login-btn" class="btn primary">SIGN IN</button>
+  <main id="login-view" class="card login-card hidden">
+    <h2>Remote Access Verification</h2>
+    <p class="muted">ADMIN_PASSWORD is enabled on this server.</p>
+    <input id="login-user" type="text" placeholder="Username" value="admin" />
+    <input id="login-pass" type="password" placeholder="Password" />
+    <button id="login-btn" class="btn primary">UNLOCK</button>
     <p id="login-err" class="error"></p>
   </main>
 
-  <main id="dashboard-view" class="hidden container">
+  <main id="dashboard-view" class="container">
     <section class="stats-grid">
       <div class="card stat"><span>TOTAL PLAYERS</span><strong id="st-total">0</strong></div>
       <div class="card stat"><span>DAILY ACTIVE (DAU)</span><strong id="st-dau">0</strong></div>
       <div class="card stat"><span>FLAGGED SCORES</span><strong id="st-flags">0</strong></div>
-      <div class="card stat"><span>MAINTENANCE</span><strong id="st-maint">OFF</strong></div>
+      <div class="card stat"><span>GAME STATUS</span><strong id="st-maint">LIVE</strong></div>
+    </section>
+
+    <section class="card" id="local-game-card">
+      <h3>Live Local Game Save &amp; Player Telemetry</h3>
+      <div id="local-game-info" class="muted">Loading local Godot save data...</div>
     </section>
 
     <section class="grid-2">
       <div class="card">
-        <h3>Player Search & Moderation</h3>
+        <h3>Player Search &amp; Moderation</h3>
         <div class="row">
           <input id="search-in" type="text" placeholder="Search UID, username, email..." />
           <button id="search-btn" class="btn">SEARCH</button>
@@ -58,7 +64,7 @@
       </div>
 
       <div class="card">
-        <h3>Live Leaderboard & Rewards</h3>
+        <h3>Live Leaderboard &amp; Missions</h3>
         <div id="lb-list" class="list"></div>
       </div>
     </section>

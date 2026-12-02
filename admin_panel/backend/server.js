@@ -1,23 +1,41 @@
 /**
- * DEATH RACE X — Secure Role-Based Admin Panel Backend
- * Zero hardcoded production secrets in game client.
- * Configure ADMIN_PASSWORD and ADMIN_TOKEN_SECRET via environment variables in production.
+ * DEATH RACE X — Game Command & Admin Dashboard Backend
+ * - Locally (127.0.0.1, when ADMIN_PASSWORD is not set): opens straight into Game Command & Live Telemetry.
+ * - Production (when ADMIN_PASSWORD is set): enforces server-side Bearer token authentication.
  */
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { spawn } = require("child_process");
 
 const PORT = Number(process.env.PORT || 4090);
+const HOST = process.env.HOST || "127.0.0.1";
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || crypto.randomBytes(12).toString("hex");
-if (!process.env.ADMIN_PASSWORD) {
-  console.log(`[DEV] Ephemeral Admin Password generated for this session: ${ADMIN_PASSWORD}`);
-}
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const AUTH_REQUIRED = Boolean(ADMIN_PASSWORD);
 const TOKEN_SECRET = process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(32).toString("hex");
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
+const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 
-// In-memory / persisted admin state store (backed by Firestore via Admin SDK in cloud deployment)
+function getLocalSavePath() {
+  const appData = process.env.APPDATA || "";
+  return path.join(appData, "Godot", "app_userdata", "DEATH RACE X", "death_race_x_save.json");
+}
+
+function readLocalGameSave() {
+  try {
+    const p = getLocalSavePath();
+    if (!fs.existsSync(p)) return null;
+    const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+    if (raw.payload_json) return JSON.parse(raw.payload_json);
+    if (raw.payload) return raw.payload;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 const state = {
   maintenanceMode: false,
   announcements: [
@@ -83,7 +101,19 @@ function sendJson(res, status, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
 
+  if (url.pathname === "/api/bootstrap" && req.method === "GET") {
+    return sendJson(res, 200, {
+      authRequired: AUTH_REQUIRED,
+      gameName: "DEATH RACE X",
+      packageName: "com.deathracex.game",
+      firebaseProject: "death-race-x"
+    });
+  }
+
   if (url.pathname === "/api/login" && req.method === "POST") {
+    if (!AUTH_REQUIRED) {
+      return sendJson(res, 200, { ok: true, token: "local-dev-mode", role: "developer" });
+    }
     const body = await readBody(req);
     if (body.username === ADMIN_USER && body.password === ADMIN_PASSWORD) {
       const token = signToken({ user: ADMIN_USER, role: "superadmin", exp: Date.now() + 8 * 3600 * 1000 });
@@ -93,23 +123,36 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname.startsWith("/api/")) {
-    const auth = req.headers.authorization || "";
-    const session = auth.startsWith("Bearer ") ? verifyToken(auth.slice(7)) : null;
-    if (!session) return sendJson(res, 401, { error: "Unauthorized" });
+    let session = { user: "local-developer", role: "developer" };
+    if (AUTH_REQUIRED) {
+      const auth = req.headers.authorization || "";
+      session = auth.startsWith("Bearer ") ? verifyToken(auth.slice(7)) : null;
+      if (!session) return sendJson(res, 401, { error: "Unauthorized" });
+    }
 
     if (url.pathname === "/api/overview" && req.method === "GET") {
+      const localSave = readLocalGameSave();
       const dau = state.players.filter((p) => p.lastActive === "2026-12-02").length;
       return sendJson(res, 200, {
-        totalPlayers: state.players.length,
-        dailyActiveUsers: dau,
+        totalPlayers: state.players.length + (localSave ? 1 : 0),
+        dailyActiveUsers: dau + (localSave ? 1 : 0),
         flaggedCount: state.flaggedScores.filter((f) => !f.resolved).length,
         maintenanceMode: state.maintenanceMode,
         announcements: state.announcements,
         dailyRewards: state.dailyRewards,
         missions: state.missions,
         flaggedScores: state.flaggedScores,
-        leaderboard: [...state.players].sort((a, b) => b.bestScore - a.bestScore)
+        leaderboard: [...state.players].sort((a, b) => b.bestScore - a.bestScore),
+        localGameProfile: localSave
       });
+    }
+
+    if (url.pathname === "/api/game/launch" && req.method === "POST") {
+      if (AUTH_REQUIRED) return sendJson(res, 403, { error: "Disabled in remote production mode" });
+      const bat = path.join(PROJECT_ROOT, "run_game.bat");
+      if (!fs.existsSync(bat)) return sendJson(res, 404, { error: "run_game.bat not found" });
+      spawn("cmd.exe", ["/c", bat], { detached: true, stdio: "ignore" }).unref();
+      return sendJson(res, 200, { ok: true, launched: true });
     }
 
     if (url.pathname === "/api/players" && req.method === "GET") {
@@ -153,7 +196,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { error: "Unknown API route" });
   }
 
-  // Serve static frontend files
   let filePath = path.join(FRONTEND_DIR, url.pathname === "/" ? "index.html" : url.pathname);
   if (!filePath.startsWith(FRONTEND_DIR) || !fs.existsSync(filePath)) {
     filePath = path.join(FRONTEND_DIR, "index.html");
@@ -164,6 +206,6 @@ const server = http.createServer(async (req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
-server.listen(PORT, () => {
-  console.log(`DEATH RACE X Admin Panel running on http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`DEATH RACE X Game Command running on http://${HOST}:${PORT} (authRequired=${AUTH_REQUIRED})`);
 });
