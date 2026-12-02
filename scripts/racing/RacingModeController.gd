@@ -491,11 +491,11 @@ func _process(delta: float) -> void:
 	if cam != null:
 		cam_shake = maxf(0.0, cam_shake - delta * 2.5)
 		var shake_off := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * cam_shake * 0.25
-		var cam_back := Vector3(sin(heading), 0, cos(heading)) * 9.8
-		var desired := player_car.position + cam_back + Vector3(0, 4.3, 0) + shake_off
-		cam.position = cam.position.lerp(desired, delta * 9.0)
-		cam.look_at(player_car.position + move_fwd * 8.5 + Vector3(0, 1.2, 0), Vector3.UP)
-		cam.fov = lerpf(cam.fov, 82.0 if want_nitro else 66.0, delta * 6.0)
+		var cam_back := Vector3(sin(heading), 0, cos(heading)) * 7.8
+		var desired := player_car.position + cam_back + Vector3(0, 2.75, 0) + shake_off
+		cam.position = cam.position.lerp(desired, delta * 10.0)
+		cam.look_at(player_car.position + move_fwd * 12.0 + Vector3(0, 1.25, 0), Vector3.UP)
+		cam.fov = lerpf(cam.fov, 82.0 if want_nitro else 64.0, delta * 6.0)
 
 	var rank := _compute_rank()
 	score = int(player_progress * 25.0) + rivals_wrecked * 450

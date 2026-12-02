@@ -7,6 +7,14 @@
   <meta name="description" content="DEATH RACE X v1.0: Playable 3D Open-Street Freeroam, Coastal Highway &amp; Beach Buggy Combat Racing on PC, Android Phone, Tablet, and TV." />
   <link rel="icon" href="assets/app_icon.png" />
   <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="importmap">
     {
       "imports": {
         "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
@@ -193,20 +201,20 @@
 
         <div class="sec-title">2. 3D World</div>
         <div class="pill-row" id="world-pills">
-          <button class="pill active" data-world="coastal">COASTAL HIGHWAY</button>
+          <button class="pill active" data-world="neon">NEON NIGHT HIGHWAY</button>
+          <button class="pill" data-world="coastal">COASTAL HIGHWAY</button>
           <button class="pill" data-world="beach">TROPICAL BUGGY COVE</button>
-          <button class="pill" data-world="neon">NEON STREET CITY</button>
           <button class="pill" data-world="volcano">VOLCANO ZONE</button>
           <button class="pill" data-world="ice">FROZEN HIGHWAY</button>
         </div>
 
         <div class="sec-title">3. Sculpted 3D Vehicle Garage</div>
         <div class="pill-row" id="car-pills">
-          <button class="pill active" data-car="msport">APEX M-SPORT</button>
+          <button class="pill active" data-car="gtr">CRIMSON GT-R</button>
+          <button class="pill" data-car="msport">APEX M-SPORT</button>
+          <button class="pill" data-car="wedge">LEGEND WEDGE-V12</button>
           <button class="pill" data-car="supra">KAZE TURBO-Z</button>
-          <button class="pill" data-car="sedan">COASTAL GT-5</button>
           <button class="pill" data-car="buggy">DUNE PREDATOR</button>
-          <button class="pill" data-car="hyper">DEATH APEX-X</button>
         </div>
 
         <div class="sec-title">4. Clearcoat Paint &amp; Device Quality</div>

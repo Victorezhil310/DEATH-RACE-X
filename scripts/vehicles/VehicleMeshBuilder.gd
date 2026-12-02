@@ -175,13 +175,18 @@ static func create_vehicle_visual(vehicle_id: String, upgrades: Dictionary = {},
 		hl.position = Vector3(sx * size.x * 0.33, ride_h + 0.06, -size.z * 0.505)
 		body_group.add_child(hl)
 
-		var tl := MeshInstance3D.new()
-		var tbox := BoxMesh.new()
-		tbox.size = Vector3(0.42, 0.11, 0.08)
-		tl.mesh = tbox
-		tl.material_override = _make_emissive_mat(Color(1.0, 0.06, 0.14), 3.6)
-		tl.position = Vector3(sx * size.x * 0.31, ride_h + 0.10, size.z * 0.465)
-		body_group.add_child(tl)
+	# Quad Glowing GT-R Circular Ring Taillights + Rear Diffuser
+	var tail_mat := _make_emissive_mat(Color(1.0, 0.08, 0.04), 4.2)
+	for tx in [-0.70, -0.46, 0.46, 0.70]:
+		var ring := MeshInstance3D.new()
+		var tmesh := TorusMesh.new()
+		tmesh.inner_radius = 0.075
+		tmesh.outer_radius = 0.115
+		ring.mesh = tmesh
+		ring.rotation_degrees.x = 90
+		ring.material_override = tail_mat
+		ring.position = Vector3(tx, ride_h + 0.16, size.z * 0.47)
+		body_group.add_child(ring)
 
 	# Multi-spoke Alloy Wheels with Brake Discs + Calipers
 	var wheels: Array[Node3D] = []
@@ -305,29 +310,29 @@ static func create_vehicle_visual(vehicle_id: String, upgrades: Dictionary = {},
 	muzzle.position = Vector3(0, 0.02, -0.90)
 	turret.add_child(muzzle)
 
-	# Twin Chrome Exhausts + Nitro Flames
+	# Quad Chrome Exhausts + Quad Blue Nitro Jet Cones
 	var flames: Array[MeshInstance3D] = []
-	var flame_mat := _make_emissive_mat(Color(0.0, 0.88, 1.0), 4.5)
-	for side in [-1.0, 1.0]:
+	var flame_mat := _make_emissive_mat(Color(0.0, 0.85, 1.0), 5.0)
+	for side in [-0.70, -0.50, 0.50, 0.70]:
 		var pipe := MeshInstance3D.new()
 		var pcyl := CylinderMesh.new()
-		pcyl.top_radius = 0.085
-		pcyl.bottom_radius = 0.095
-		pcyl.height = 0.30
+		pcyl.top_radius = 0.075
+		pcyl.bottom_radius = 0.085
+		pcyl.height = 0.28
 		pipe.mesh = pcyl
 		pipe.rotation_degrees.x = 90
 		pipe.material_override = chrome_mat
-		pipe.position = Vector3(side * size.x * 0.25, 0.28, size.z * 0.48)
+		pipe.position = Vector3(side * (size.x * 0.48), 0.24, size.z * 0.48)
 		body_group.add_child(pipe)
 
 		var f := MeshInstance3D.new()
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.01
-		cone.bottom_radius = 0.16
+		cone.bottom_radius = 0.13
 		cone.height = 1.15
 		f.mesh = cone
 		f.rotation_degrees = Vector3(-90, 0, 0)
-		f.position = Vector3(side * size.x * 0.25, 0.28, size.z * 0.62)
+		f.position = Vector3(side * (size.x * 0.48), 0.24, size.z * 0.62)
 		f.material_override = flame_mat
 		f.visible = false
 		body_group.add_child(f)
