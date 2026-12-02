@@ -426,7 +426,7 @@ func _process(delta: float) -> void:
 	else:
 		nitro = minf(max_nitro, nitro + 6.0 * delta)
 
-	var is_drifting := want_brake and abs(speed) > 12.0 and abs(steer) > 0.1
+	var is_drifting: bool = want_brake and absf(speed) > 12.0 and absf(steer) > 0.1
 	if is_drifting:
 		drift_angle = lerpf(drift_angle, steer * 0.38, delta * 8.0)
 		nitro = minf(max_nitro, nitro + 15.0 * delta)
