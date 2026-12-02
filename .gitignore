@@ -1,0 +1,32 @@
+# Godot 4 cache & local state
+.godot/
+*.tmp
+*.bak
+
+# Build artifacts & compiled binaries (never commit huge binaries/APKs/AABs)
+build/
+*.apk
+*.aab
+*.exe
+*.pck
+
+# CRITICAL: NEVER PUSH IMPORTANT CODES, KEYS, CREDENTIALS, OR KEYSTORES
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*service-account*.json
+*adminsdk*.json
+firebase_client_config.local.json
+secrets/
+
+# Node & Firebase local caches
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log

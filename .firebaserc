@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "death-race-x"
+  },
+  "targets": {
+    "death-race-x": {
+      "hosting": {
+        "death-race-x-48e09": [
+          "death-race-x-48e09"
+        ]
+      }
+    }
+  }
+}

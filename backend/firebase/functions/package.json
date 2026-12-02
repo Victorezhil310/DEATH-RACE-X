@@ -1,0 +1,13 @@
+{
+  "name": "death-race-x-functions",
+  "version": "1.0.0",
+  "description": "Server-authoritative Firebase Cloud Functions for DEATH RACE X",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^5.1.1"
+  }
+}

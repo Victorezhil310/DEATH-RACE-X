@@ -1,0 +1,9 @@
+{
+  "name": "death-race-x-admin-panel",
+  "version": "1.0.0",
+  "description": "Secure role-based Admin Dashboard for DEATH RACE X",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

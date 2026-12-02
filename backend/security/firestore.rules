@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following Firestore data structures
+    // for DEATH RACE X:
+    //
+    // Collection: players
+    // Document ID: {uid} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (server-managed, immutable, must equal {uid})
+    //   - username: string (client-updatable, 2..20 chars, trimmed >= 2 chars)
+    //   - avatar_id: string (client-updatable, optional, 1..32 chars, [a-zA-Z0-9_-])
+    //   - coins: number (server-only via Cloud Functions / Admin SDK)
+    //   - gems: number (server-only via Cloud Functions / Admin SDK)
+    //   - xp: number (server-only via Cloud Functions / Admin SDK)
+    //   - level: number (server-only via Cloud Functions / Admin SDK)
+    //   - is_banned: bool (server-only via Cloud Functions / Admin SDK)
+    //   - role: string (server-only via Admin SDK)
+    //   - campaign: map (server-only via Cloud Functions / Admin SDK)
+    //   - unlocked_vehicles: list (server-only via Cloud Functions / Admin SDK)
+    //   - stats: map (server-only via Cloud Functions / Admin SDK)
+    //   - email: string (PII, server-only, owner read-only)
+    //   - createdAt: timestamp (server-only, immutable)
+    //   - lastActiveAt: timestamp (server-only)
+    //
+    // Collection: leaderboard/{mode}/entries
+    // Document ID: {uid} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (server-only)
+    //   - username: string (server-only)
+    //   - score: number (server-only)
+    //   - level: number (server-only)
+    //   - world: string (server-only)
+    //   - updatedAt: timestamp (server-only)
+    //
+    // Collection: game_config
+    // Document ID: {docId} (e.g., missions, daily_rewards, announcements, maintenance)
+    // Fields:
+    //   - Admin-managed configuration documents (authenticated read-only)
+    //
+    // Collections: flagged_scores, admin_audit_logs, admins
+    //   - Strictly server/Admin SDK only (all client reads and writes denied)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user owns the document based on its uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        !('uid' in resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that sensitive/server-authoritative fields have not been modified
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Ensure the player account is not currently suspended/banned
+    function isPlayerNotBanned() {
+      return resource.data.get('is_banned', false) == false;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate client updates to safe non-privileged display fields on players/{uid}
+    function isValidPlayerProfileUpdate(data) {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return affected.size() > 0 &&
+        affected.hasOnly(['username', 'avatar_id']) &&
+        (!('username' in affected) || (
+          'username' in data &&
+          data.username is string &&
+          data.username.size() >= 2 &&
+          data.username.size() <= 20 &&
+          data.username.trim().size() >= 2
+        )) &&
+        (!('avatar_id' in affected) || (
+          'avatar_id' in data &&
+          data.avatar_id is string &&
+          data.avatar_id.size() >= 1 &&
+          data.avatar_id.size() <= 32 &&
+          data.avatar_id.matches('^[a-zA-Z0-9_-]{1,32}$')
+        )) &&
+        (!('username' in data) || (
+          data.username is string &&
+          data.username.size() >= 2 &&
+          data.username.size() <= 20
+        )) &&
+        (!('avatar_id' in data) || (
+          data.avatar_id is string &&
+          data.avatar_id.size() >= 1 &&
+          data.avatar_id.size() <= 32 &&
+          data.avatar_id.matches('^[a-zA-Z0-9_-]{1,32}$')
+        ));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Player profiles: owner read-only, strictly scoped display-field updates only,
+    //    no direct client creation or deletion, no writes to server-authoritative fields.
+    match /players/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if false;
+      allow update: if isOwner(uid) &&
+        isPlayerNotBanned() &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged([
+          'uid',
+          'coins',
+          'gems',
+          'xp',
+          'level',
+          'is_banned',
+          'role',
+          'campaign',
+          'unlocked_vehicles',
+          'stats',
+          'email',
+          'createdAt',
+          'lastActiveAt',
+          'totalScore'
+        ]) &&
+        isValidPlayerProfileUpdate(request.resource.data);
+      allow delete: if false;
+    }
+
+    // 2. Leaderboards: authenticated read-only, server-only writes via Cloud Functions.
+    match /leaderboard/{mode}/entries/{uid} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // 3. Game configuration (missions, daily_rewards, announcements, maintenance):
+    //    authenticated read-only, Admin SDK writes only.
+    match /game_config/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // 4. Sensitive server/admin collections: completely locked to Admin SDK only.
+    match /flagged_scores/{flagId} {
+      allow read, write: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+
+    // 5. Default deny-all fallback for any unspecified paths or subcollections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13+ (API 33-35) Google Play & Mobile Ads SDK Manifest Additions for DEATH RACE X.
+  Package Name: com.deathracex.game
+  Merge into android/build/AndroidManifest.xml when using Godot Android Custom Build (Gradle).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.deathracex.game">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Required for Google Mobile Ads SDK on Android 13+ (API 33+) -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+    <application>
+        <!-- Google AdMob App ID for DEATH RACE X -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3286584236618316~4277478626" />
+    </application>
+</manifest>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Deletion — DEATH RACE X</title>
+  <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="brand"><img src="assets/app_icon.png" alt="Icon" /><span>DEATH RACE X</span></div>
+    <nav class="nav-links"><a href="index.html">Home</a><a href="privacy-policy.html">Privacy Policy</a><a href="support.html">Support</a></nav>
+  </header>
+  <main class="wrap">
+    <div class="card">
+      <h1>Account &amp; Data Deletion</h1>
+      <p>In accordance with Google Play Data Safety requirements, players can delete their DEATH RACE X account and cloud data in two ways:</p>
+      <ol>
+        <li><strong>In-Game Instant Deletion:</strong> Open DEATH RACE X → <em>Profile &amp; Cloud</em> → click <strong>DELETE ACCOUNT &amp; DATA</strong>. This immediately wipes your local save and calls the <code>deletePlayerAccount</code> Firebase Cloud Function to purge your Auth account, player profile, and leaderboard entries.</li>
+        <li><strong>Support Request:</strong> Open an account deletion request via our <a href="support.html">Support Page</a> with your player UID or registered email.</li>
+      </ol>
+    </div>
+  </main>
+  <script type="module" src="firebase-init.js"></script>
+</body>
+</html>
