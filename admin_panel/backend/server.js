@@ -94,6 +94,7 @@ function serveStatic(res, baseDir, relPath) {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".svg": "image/svg+xml",
+    ".glb": "model/gltf-binary",
     ".txt": "text/plain; charset=utf-8",
     ".json": "application/json"
   };
