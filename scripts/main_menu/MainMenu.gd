@@ -815,6 +815,21 @@ func _build_tab_profile() -> void:
 	)
 	btn_row.add_child(del_b)
 
+	var pgs_row := HBoxContainer.new()
+	v.add_child(pgs_row)
+	var pgs_b := Button.new()
+	pgs_b.text = "GOOGLE PLAY GAMES SIGN-IN (%s)" % PlayGamesService.get_status_label()
+	pgs_b.pressed.connect(func():
+		PlayGamesService.sign_in()
+		_show_toast("Play Games profile linked: %s" % PlayGamesService.player_display_name)
+	)
+	pgs_row.add_child(pgs_b)
+
+	var pgs_lb := Button.new()
+	pgs_lb.text = "PLAY GAMES LEADERBOARDS"
+	pgs_lb.pressed.connect(func(): PlayGamesService.show_pgs_leaderboards())
+	pgs_row.add_child(pgs_lb)
+
 
 func _build_tab_settings() -> void:
 	var v := _make_tab_panel("settings", 0.85)

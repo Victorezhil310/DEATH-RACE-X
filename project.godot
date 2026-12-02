@@ -29,6 +29,7 @@ CampaignManager="*res://scripts/missions/CampaignManager.gd"
 ProgressionManager="*res://scripts/progression/ProgressionManager.gd"
 FirebaseService="*res://scripts/core/FirebaseService.gd"
 AdMobService="*res://scripts/core/AdMobService.gd"
+PlayGamesService="*res://scripts/core/PlayGamesService.gd"
 GameManager="*res://scripts/core/GameManager.gd"
 PerformanceOverlay="*res://scripts/core/PerformanceOverlay.gd"
 

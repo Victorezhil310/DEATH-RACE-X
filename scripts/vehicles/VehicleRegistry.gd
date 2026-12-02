@@ -3,20 +3,24 @@ extends Node
 ## Registry of 23 unlockable vehicles across 6 categories with upgrades, custom paints, and liveries.
 
 const PAINT_PALETTE := [
-	Color(0.90, 0.10, 0.22), # Neon Crimson
-	Color(0.05, 0.72, 0.95), # Electric Cyan
+	Color(0.82, 0.06, 0.14), # Crimson GT-R Red
+	Color(0.05, 0.36, 0.92), # Cobalt Motorsport Blue
 	Color(0.58, 0.12, 0.95), # Cyber Purple
 	Color(0.06, 0.07, 0.09), # Obsidian Jet Black
-	Color(1.00, 0.55, 0.05), # Magma Orange
-	Color(0.15, 0.90, 0.45), # Toxic Lime
-	Color(0.95, 0.80, 0.15), # Championship Gold
+	Color(0.98, 0.44, 0.04), # Sunset GT Orange
+	Color(0.16, 0.92, 0.18), # Stunt Lime Green
+	Color(0.96, 0.84, 0.12), # Spiral Yellow
 	Color(0.92, 0.94, 0.98)  # Motorsport Pearl White
 ]
 
 const VEHICLES := [
-	# Sports Cars & Motorsport Coupes
+	# Sports Cars, GT3 & Stunt Supercars
 	{"id":"spectre_gt","name":"SPECTRE GT","category":"Sports","price_coins":0,"price_gems":0,"speed":70,"accel":68,"handling":76,"braking":72,"nitro":68,"armor":56,"size":Vector3(2.02,0.92,4.4),"body_style":"coupe","livery":"none"},
-	{"id":"apex_msport","name":"APEX M-SPORT","category":"Sports","price_coins":1500,"price_gems":0,"speed":80,"accel":78,"handling":84,"braking":82,"nitro":76,"armor":64,"size":Vector3(2.06,0.94,4.45),"body_style":"motorsport","livery":"tricolor"},
+	{"id":"stallion_gt3","name":"STALLION GT3","category":"GT3 Race","price_coins":1200,"price_gems":0,"speed":88,"accel":86,"handling":92,"braking":90,"nitro":82,"armor":70,"size":Vector3(2.08,0.86,4.55),"body_style":"motorsport","livery":"tricolor"},
+	{"id":"viper_z06_gt","name":"VIPER Z06 GT.R","category":"GT3 Race","price_coins":2200,"price_gems":0,"speed":90,"accel":88,"handling":93,"braking":91,"nitro":84,"armor":72,"size":Vector3(2.10,0.84,4.58),"body_style":"wedge","livery":"stripe"},
+	{"id":"verde_stunt_v10","name":"VERDE STUNT V10","category":"Stunt","price_coins":1800,"price_gems":0,"speed":87,"accel":90,"handling":91,"braking":86,"nitro":90,"armor":76,"size":Vector3(2.12,0.82,4.50),"body_style":"wedge","livery":"none"},
+	{"id":"solaris_sky_v10","name":"SOLARIS SKY V10","category":"Stunt","price_coins":2000,"price_gems":0,"speed":89,"accel":89,"handling":94,"braking":88,"nitro":88,"armor":74,"size":Vector3(2.10,0.82,4.52),"body_style":"wedge","livery":"none"},
+	{"id":"apex_msport","name":"APEX M-SPORT","category":"GT3 Race","price_coins":1500,"price_gems":0,"speed":84,"accel":82,"handling":88,"braking":86,"nitro":78,"armor":66,"size":Vector3(2.06,0.92,4.45),"body_style":"motorsport","livery":"tricolor"},
 	{"id":"kaze_supra","name":"KAZE TURBO-Z","category":"Sports","price_coins":2600,"price_gems":0,"speed":83,"accel":82,"handling":86,"braking":80,"nitro":82,"armor":62,"size":Vector3(2.02,0.88,4.42),"body_style":"jdm","livery":"none"},
 	{"id":"coastal_gt5","name":"COASTAL GT-5","category":"Sports","price_coins":3200,"price_gems":0,"speed":78,"accel":76,"handling":82,"braking":80,"nitro":74,"armor":68,"size":Vector3(2.04,0.96,4.65),"body_style":"sedan","livery":"none"},
 	{"id":"vx_viper","name":"VX VIPER","category":"Sports","price_coins":3800,"price_gems":0,"speed":75,"accel":74,"handling":80,"braking":76,"nitro":72,"armor":60,"size":Vector3(2.0,0.90,4.4),"body_style":"coupe","livery":"stripe"},

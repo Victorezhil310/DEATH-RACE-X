@@ -31,6 +31,11 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3286584236618316~4277478626" />
 
+        <!-- Google Play Games Services v2 App ID (replace with your Play Console Games Project ID) -->
+        <meta-data
+            android:name="com.google.android.gms.games.APP_ID"
+            android:value="@string/game_services_project_id" />
+
         <!-- Add inside main GodotApp <activity android:exported="true"> for Android TV Launcher -->
         <!--
         <intent-filter>

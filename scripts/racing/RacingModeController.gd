@@ -111,6 +111,8 @@ func _generate_track() -> void:
 		var a := (float(i) / float(NUM_SPLINE_SAMPLES)) * TAU
 		var wobble := 1.0 + 0.18 * sin(a * 3.0 + seed_shift) + 0.11 * cos(a * 2.0)
 		var hill := sin(a * 2.0 + seed_shift) * 1.4
+		if world_id == "bridge":
+			hill = 14.0 + sin(a * 3.0) * 8.5 # Elevated sky-corkscrew height profile!
 		track_pts.append(Vector3(cos(a) * rx * wobble, hill, sin(a) * rz * wobble))
 
 	for i in range(NUM_SPLINE_SAMPLES):
